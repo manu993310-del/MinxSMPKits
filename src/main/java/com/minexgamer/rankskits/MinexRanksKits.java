@@ -522,7 +522,7 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
             team = board.registerNewTeam(teamName);
         }
         team.setPrefix(rank.prefix + " ");
-        team.setColor(ChatColor.WHITE);
+        team.setColor(org.bukkit.ChatColor.WHITE);
         team.addEntry(player.getName());
         player.setScoreboard(board);
     }
