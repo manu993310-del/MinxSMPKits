@@ -3,16 +3,17 @@ version: 1.0.0
 main: com.minexgamer.rankskits.MinexRanksKits
 api-version: '1.21'
 softdepend: [ExcellentEnchants, nightcore, PlaceholderAPI]
-description: All-in-one Pre-configured Ranks, PAPI Placeholders and Shulker GUI Kits for Minex SMP
+description: All-in-one Pre-configured Ranks, FreeRank System, PAPI Placeholders and Shulker GUI Kits for Minex SMP
 
 commands:
   kit:
     description: Open Minex SMP Kits Menu
     aliases: [kits]
+  freerank:
+    description: Claim Free VIP Rank after 1 hour playtime
   setrank:
     description: Set a player's rank
     usage: /setrank <player> <rank>
     permission: minex.admin.setrank
   ranks:
     description: List all available ranks
-
