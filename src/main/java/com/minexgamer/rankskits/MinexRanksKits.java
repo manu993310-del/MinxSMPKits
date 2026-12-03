@@ -1,9 +1,7 @@
 package com.minexgamer.rankskits;
 
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import net.md_5.bungee.api.ChatColor;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
@@ -23,11 +21,15 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.permissions.PermissionAttachment;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.scoreboard.Scoreboard;
+import org.bukkit.scoreboard.Team;
 
+import java.awt.Color;
 import java.io.File;
 import java.io.IOException;
 import java.util.*;
@@ -41,7 +43,7 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
     private final Map<String, RankData> ranks = new LinkedHashMap<>();
     private final Map<String, KitData> kits = new LinkedHashMap<>();
 
-    private static final String GUI_TITLE = ChatColor.DARK_GRAY + "" + ChatColor.BOLD + "Minex SMP Kits";
+    private static final String GUI_TITLE = gradient("Minex SMP Kits", "#00F5FF", "#3B82F6", true);
     private static final String PREVIEW_PREFIX = ChatColor.DARK_GRAY + "Preview: ";
     private static final long COOLDOWN_MILLIS = TimeUnit.DAYS.toMillis(7); // 7 Days Cooldown
 
@@ -57,12 +59,11 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
         Objects.requireNonNull(getCommand("setrank")).setTabCompleter(this);
         Objects.requireNonNull(getCommand("ranks")).setExecutor(this);
 
-        // Reload support for online players
         for (Player player : Bukkit.getOnlinePlayers()) {
             applyPlayerRank(player);
         }
 
-        getLogger().info("MinexRanksKits enabled! All Fire/Minex SMP ranks and 7-day Shulker kits loaded.");
+        getLogger().info("MinexRanksKits v2.0 (Gradient Ranks + Tab/Nametag + Maxed Kits) Enabled!");
     }
 
     @Override
@@ -98,99 +99,106 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
     }
 
     private void setupDefaultRanks() {
-        // Kit Ranks (Member to Media)
-        ranks.put("member", new RankData("Member", "&7[Member]", 1, Arrays.asList("minex.kit.member")));
-        ranks.put("vip", new RankData("VIP", "&a&l[VIP]", 2, Arrays.asList("minex.kit.member", "minex.kit.vip")));
-        ranks.put("mvp", new RankData("MVP", "&b&l[MVP]", 3, Arrays.asList("minex.kit.member", "minex.kit.vip", "minex.kit.mvp")));
-        ranks.put("pro", new RankData("PRO", "&3&l[PRO]", 4, Arrays.asList("minex.kit.member", "minex.kit.vip", "minex.kit.mvp", "minex.kit.pro")));
-        ranks.put("legend", new RankData("LEGEND", "&6&l[LEGEND]", 5, Arrays.asList("minex.kit.member", "minex.kit.vip", "minex.kit.mvp", "minex.kit.pro", "minex.kit.legend")));
-        ranks.put("immortal", new RankData("IMMORTAL", "&5&l[IMMORTAL]", 6, Arrays.asList("minex.kit.member", "minex.kit.vip", "minex.kit.mvp", "minex.kit.pro", "minex.kit.legend", "minex.kit.immortal")));
-        ranks.put("supreme", new RankData("SUPREME", "&d&l[SUPREME]", 7, Arrays.asList("minex.kit.member", "minex.kit.vip", "minex.kit.mvp", "minex.kit.pro", "minex.kit.legend", "minex.kit.immortal", "minex.kit.supreme")));
-        ranks.put("fire", new RankData("FIRE", "&c&l[FIRE]", 8, Arrays.asList("minex.kit.member", "minex.kit.vip", "minex.kit.mvp", "minex.kit.pro", "minex.kit.legend", "minex.kit.immortal", "minex.kit.supreme", "minex.kit.fire")));
-        ranks.put("media", new RankData("MEDIA", "&d&l[MEDIA]", 9, Arrays.asList("minex.kit.member", "minex.kit.media")));
+        // BulletMC / Hypixel Style <Rank> Gradient Badges (Weight controls Tab sorting order: 01 = Top)
+        ranks.put("owner", new RankData("OWNER", formatBadge("OWNER", "#38BDF8", "#FFFFFF"), "01_owner",
+                Arrays.asList("*")));
+        ranks.put("developer", new RankData("DEVELOPER", formatBadge("DEV", "#06B6D4", "#A5F3FC"), "02_dev",
+                Arrays.asList("minex.staff.dev", "minex.admin.setrank")));
+        ranks.put("sr_admin", new RankData("SR_ADMIN", formatBadge("SR.ADMIN", "#DC2626", "#FCA5A5"), "03_sradmin",
+                Arrays.asList("minex.staff.sradmin", "minex.admin.setrank")));
+        ranks.put("admin", new RankData("ADMIN", formatBadge("ADMIN", "#EF4444", "#FDBA74"), "04_admin",
+                Arrays.asList("minex.staff.admin", "minex.admin.setrank")));
+        ranks.put("mod", new RankData("MOD", formatBadge("MOD", "#2563EB", "#93C5FD"), "05_mod",
+                Arrays.asList("minex.staff.mod", "minecraft.command.kick")));
+        ranks.put("helper", new RankData("HELPER", formatBadge("HELPER", "#16A34A", "#86EFAC"), "06_helper",
+                Arrays.asList("minex.staff.helper")));
+        ranks.put("trainee", new RankData("TRAINEE", formatBadge("TRAINEE", "#0D9488", "#99F6E4"), "07_trainee",
+                Arrays.asList("minex.staff.trainee")));
+        ranks.put("famous", new RankData("FAMOUS", formatBadge("FAMOUS", "#EAB308", "#FEF08A"), "08_famous",
+                Arrays.asList("minex.staff.famous")));
+        ranks.put("media", new RankData("MEDIA", formatBadge("MEDIA", "#EC4899", "#FBCFE8"), "09_media",
+                Arrays.asList("minex.kit.member", "minex.kit.media")));
 
-        // Staff & Special Ranks (No Kits - Server Management)
-        ranks.put("famous", new RankData("FAMOUS", "&e&l[FAMOUS]", 10, Arrays.asList("minex.staff.famous")));
-        ranks.put("trainee", new RankData("TRAINEE", "&2&l[TRAINEE]", 11, Arrays.asList("minex.staff.trainee")));
-        ranks.put("helper", new RankData("HELPER", "&a&l[HELPER]", 12, Arrays.asList("minex.staff.helper")));
-        ranks.put("mod", new RankData("MOD", "&9&l[MOD]", 13, Arrays.asList("minex.staff.mod", "minecraft.command.kick")));
-        ranks.put("admin", new RankData("ADMIN", "&c&l[ADMIN]", 14, Arrays.asList("minex.staff.admin", "minex.admin.setrank")));
-        ranks.put("sr_admin", new RankData("SR_ADMIN", "&4&l[SR.ADMIN]", 15, Arrays.asList("minex.staff.sradmin", "minex.admin.setrank")));
-        ranks.put("developer", new RankData("DEVELOPER", "&b&l[DEV]", 16, Arrays.asList("minex.staff.dev", "minex.admin.setrank")));
-        ranks.put("owner", new RankData("OWNER", "&4&l[OWNER]", 17, Arrays.asList("*")));
+        // Kit Ranks (Member to Fire)
+        ranks.put("fire", new RankData("FIRE", formatBadge("FIRE", "#FF2A00", "#FFD000"), "10_fire",
+                Arrays.asList("minex.kit.member", "minex.kit.vip", "minex.kit.mvp", "minex.kit.pro", "minex.kit.legend", "minex.kit.immortal", "minex.kit.supreme", "minex.kit.fire")));
+        ranks.put("supreme", new RankData("SUPREME", formatBadge("SUPREME", "#C026D3", "#F5D0FE"), "11_supreme",
+                Arrays.asList("minex.kit.member", "minex.kit.vip", "minex.kit.mvp", "minex.kit.pro", "minex.kit.legend", "minex.kit.immortal", "minex.kit.supreme")));
+        ranks.put("immortal", new RankData("IMMORTAL", formatBadge("IMMORTAL", "#7C3AED", "#DDD6FE"), "12_immortal",
+                Arrays.asList("minex.kit.member", "minex.kit.vip", "minex.kit.mvp", "minex.kit.pro", "minex.kit.legend", "minex.kit.immortal")));
+        ranks.put("legend", new RankData("LEGEND", formatBadge("LEGEND", "#F59E0B", "#FEF3C7"), "13_legend",
+                Arrays.asList("minex.kit.member", "minex.kit.vip", "minex.kit.mvp", "minex.kit.pro", "minex.kit.legend")));
+        ranks.put("pro", new RankData("PRO", formatBadge("PRO", "#0284C7", "#BAE6FD"), "14_pro",
+                Arrays.asList("minex.kit.member", "minex.kit.vip", "minex.kit.mvp", "minex.kit.pro")));
+        ranks.put("mvp", new RankData("MVP", formatBadge("MVP", "#3B82F6", "#DBEAFE"), "15_mvp",
+                Arrays.asList("minex.kit.member", "minex.kit.vip", "minex.kit.mvp")));
+        ranks.put("vip", new RankData("VIP", formatBadge("VIP", "#22C55E", "#DCFCE7"), "16_vip",
+                Arrays.asList("minex.kit.member", "minex.kit.vip")));
+        ranks.put("member", new RankData("MEMBER", formatBadge("Member", "#9CA3AF", "#E5E7EB"), "17_member",
+                Arrays.asList("minex.kit.member")));
     }
 
     private void setupDefaultKits() {
-        // 27-Slot GUI Layout: Slots 10 to 16 (Row 2) + Slots 21, 23 (Row 3) = 9 Shulker Boxes
-        // 1. MEMBER (Starter) - Slot 10
-        kits.put("member", new KitData("member", "&7&lMember Kit", Material.LIGHT_GRAY_SHULKER_BOX, 10, buildMemberKit()));
-        // 2. VIP (Good Iron) - Slot 11
-        kits.put("vip", new KitData("vip", "&a&lVIP Kit", Material.LIME_SHULKER_BOX, 11, buildVipKit()));
-        // 3. MVP (Good Diamond) - Slot 12
-        kits.put("mvp", new KitData("mvp", "&b&lMVP Kit", Material.LIGHT_BLUE_SHULKER_BOX, 12, buildMvpKit()));
-        // 4. PRO (Good Netherite) - Slot 13
-        kits.put("pro", new KitData("pro", "&3&lPRO Kit", Material.CYAN_SHULKER_BOX, 13, buildProKit()));
-        // 5. LEGEND (Vanilla Maxed Out Netherite - No ExcellentEnchants) - Slot 14
-        kits.put("legend", new KitData("legend", "&6&lLEGEND Kit", Material.ORANGE_SHULKER_BOX, 14, buildLegendKit()));
-        // 6. IMMORTAL (Maxed + ExcellentEnchants Level 4) - Slot 15
-        kits.put("immortal", new KitData("immortal", "&5&lIMMORTAL Kit", Material.PURPLE_SHULKER_BOX, 15, buildImmortalKit()));
-        // 7. SUPREME (Ultra Maxed + Protection VIII/IX + Elemental Protection VIII) - Slot 16
-        kits.put("supreme", new KitData("supreme", "&d&lSUPREME Kit", Material.MAGENTA_SHULKER_BOX, 16, buildSupremeKit()));
-        // 8. FIRE (Top Server Rank Ultra Kit) - Slot 21
-        kits.put("fire", new KitData("fire", "&c&lFIRE Kit", Material.RED_SHULKER_BOX, 21, buildFireKit()));
-        // 9. MEDIA (Clean Vanilla Maxed Netherite - Balanced for Creators) - Slot 23
-        kits.put("media", new KitData("media", "&e&lMEDIA Kit", Material.YELLOW_SHULKER_BOX, 23, buildMediaKit()));
+        kits.put("member", new KitData("member", gradient("Member Kit", "#9CA3AF", "#F3F4F6", true), Material.LIGHT_GRAY_SHULKER_BOX, 10, buildMemberKit()));
+        kits.put("vip", new KitData("vip", gradient("VIP Kit", "#22C55E", "#BBF7D0", true), Material.LIME_SHULKER_BOX, 11, buildVipKit()));
+        kits.put("mvp", new KitData("mvp", gradient("MVP Kit", "#3B82F6", "#BFDBFE", true), Material.LIGHT_BLUE_SHULKER_BOX, 12, buildMvpKit()));
+        kits.put("pro", new KitData("pro", gradient("PRO Kit", "#06B6D4", "#CFFAFE", true), Material.CYAN_SHULKER_BOX, 13, buildProKit()));
+        kits.put("legend", new KitData("legend", gradient("LEGEND Kit", "#F59E0B", "#FEF08A", true), Material.ORANGE_SHULKER_BOX, 14, buildLegendKit()));
+        kits.put("immortal", new KitData("immortal", gradient("IMMORTAL Kit", "#8B5CF6", "#EDE9FE", true), Material.PURPLE_SHULKER_BOX, 15, buildImmortalKit()));
+        kits.put("supreme", new KitData("supreme", gradient("SUPREME Kit", "#D946EF", "#FAE8FF", true), Material.MAGENTA_SHULKER_BOX, 16, buildSupremeKit()));
+        kits.put("fire", new KitData("fire", gradient("FIRE Kit", "#FF2A00", "#FFD000", true), Material.RED_SHULKER_BOX, 21, buildFireKit()));
+        kits.put("media", new KitData("media", gradient("MEDIA Kit", "#EC4899", "#FCE7F3", true), Material.PINK_SHULKER_BOX, 23, buildMediaKit()));
     }
 
-    // --- KIT BUILDERS ---
+    // --- KIT BUILDERS (MAXED OUT + EXCELLENT ENCHANTS: NIGHT VISION, WATER BREATHING, SPEED - NO JUMP) ---
 
     private List<ItemStack> buildMemberKit() {
         List<ItemStack> items = new ArrayList<>();
-        items.add(createItem(Material.IRON_HELMET, "&7Member Helmet", Map.of("protection", 1)));
-        items.add(createItem(Material.IRON_CHESTPLATE, "&7Member Chestplate", Map.of("protection", 1)));
-        items.add(createItem(Material.IRON_LEGGINGS, "&7Member Leggings", Map.of("protection", 1)));
-        items.add(createItem(Material.IRON_BOOTS, "&7Member Boots", Map.of("protection", 1)));
-        items.add(createItem(Material.IRON_SWORD, "&7Member Sword", Map.of("sharpness", 1)));
-        items.add(createItem(Material.IRON_PICKAXE, "&7Member Pickaxe", Map.of("efficiency", 2)));
+        items.add(createItem(Material.IRON_HELMET, "&7Member Helmet", Map.of("protection", 2, "unbreaking", 2)));
+        items.add(createItem(Material.IRON_CHESTPLATE, "&7Member Chestplate", Map.of("protection", 2, "unbreaking", 2)));
+        items.add(createItem(Material.IRON_LEGGINGS, "&7Member Leggings", Map.of("protection", 2, "unbreaking", 2)));
+        items.add(createItem(Material.IRON_BOOTS, "&7Member Boots", Map.of("protection", 2, "unbreaking", 2)));
+        items.add(createItem(Material.IRON_SWORD, "&7Member Sword", Map.of("sharpness", 2, "unbreaking", 2)));
+        items.add(createItem(Material.IRON_PICKAXE, "&7Member Pickaxe", Map.of("efficiency", 3, "unbreaking", 2)));
         items.add(new ItemStack(Material.COOKED_BEEF, 32));
         return items;
     }
 
     private List<ItemStack> buildVipKit() {
         List<ItemStack> items = new ArrayList<>();
-        items.add(createItem(Material.IRON_HELMET, "&aVIP Helmet", Map.of("protection", 3, "unbreaking", 2)));
-        items.add(createItem(Material.IRON_CHESTPLATE, "&aVIP Chestplate", Map.of("protection", 3, "unbreaking", 2)));
-        items.add(createItem(Material.IRON_LEGGINGS, "&aVIP Leggings", Map.of("protection", 3, "unbreaking", 2)));
-        items.add(createItem(Material.IRON_BOOTS, "&aVIP Boots", Map.of("protection", 3, "unbreaking", 2)));
-        items.add(createItem(Material.IRON_SWORD, "&aVIP Sword", Map.of("sharpness", 3, "unbreaking", 2)));
-        items.add(createItem(Material.IRON_PICKAXE, "&aVIP Pickaxe", Map.of("efficiency", 3, "unbreaking", 2)));
-        items.add(new ItemStack(Material.GOLDEN_APPLE, 8));
+        items.add(createItem(Material.IRON_HELMET, "&a&lVIP Helmet", Map.of("protection", 3, "unbreaking", 3, "mending", 1)));
+        items.add(createItem(Material.IRON_CHESTPLATE, "&a&lVIP Chestplate", Map.of("protection", 3, "unbreaking", 3, "mending", 1)));
+        items.add(createItem(Material.IRON_LEGGINGS, "&a&lVIP Leggings", Map.of("protection", 3, "unbreaking", 3, "mending", 1)));
+        items.add(createItem(Material.IRON_BOOTS, "&a&lVIP Boots", Map.of("protection", 3, "unbreaking", 3, "mending", 1)));
+        items.add(createItem(Material.IRON_SWORD, "&a&lVIP Sword", Map.of("sharpness", 3, "unbreaking", 3, "mending", 1)));
+        items.add(createItem(Material.IRON_PICKAXE, "&a&lVIP Pickaxe", Map.of("efficiency", 4, "unbreaking", 3, "mending", 1)));
+        items.add(new ItemStack(Material.GOLDEN_APPLE, 12));
         items.add(new ItemStack(Material.COOKED_BEEF, 64));
         return items;
     }
 
     private List<ItemStack> buildMvpKit() {
         List<ItemStack> items = new ArrayList<>();
-        items.add(createItem(Material.DIAMOND_HELMET, "&bMVP Helmet", Map.of("protection", 3, "unbreaking", 3)));
-        items.add(createItem(Material.DIAMOND_CHESTPLATE, "&bMVP Chestplate", Map.of("protection", 3, "unbreaking", 3)));
-        items.add(createItem(Material.DIAMOND_LEGGINGS, "&bMVP Leggings", Map.of("protection", 3, "unbreaking", 3)));
-        items.add(createItem(Material.DIAMOND_BOOTS, "&bMVP Boots", Map.of("protection", 3, "unbreaking", 3)));
-        items.add(createItem(Material.DIAMOND_SWORD, "&bMVP Sword", Map.of("sharpness", 4, "unbreaking", 3)));
-        items.add(createItem(Material.DIAMOND_PICKAXE, "&bMVP Pickaxe", Map.of("efficiency", 4, "unbreaking", 3)));
-        items.add(new ItemStack(Material.GOLDEN_APPLE, 16));
+        items.add(createItem(Material.DIAMOND_HELMET, "&b&lMVP Helmet", Map.of("protection", 4, "unbreaking", 3, "mending", 1)));
+        items.add(createItem(Material.DIAMOND_CHESTPLATE, "&b&lMVP Chestplate", Map.of("protection", 4, "unbreaking", 3, "mending", 1)));
+        items.add(createItem(Material.DIAMOND_LEGGINGS, "&b&lMVP Leggings", Map.of("protection", 4, "unbreaking", 3, "mending", 1)));
+        items.add(createItem(Material.DIAMOND_BOOTS, "&b&lMVP Boots", Map.of("protection", 4, "unbreaking", 3, "mending", 1)));
+        items.add(createItem(Material.DIAMOND_SWORD, "&b&lMVP Sword", Map.of("sharpness", 4, "fire_aspect", 1, "unbreaking", 3, "mending", 1)));
+        items.add(createItem(Material.DIAMOND_PICKAXE, "&b&lMVP Pickaxe", Map.of("efficiency", 4, "fortune", 2, "unbreaking", 3, "mending", 1)));
+        items.add(new ItemStack(Material.GOLDEN_APPLE, 20));
         items.add(new ItemStack(Material.ENDER_PEARL, 16));
         return items;
     }
 
     private List<ItemStack> buildProKit() {
         List<ItemStack> items = new ArrayList<>();
-        items.add(createItem(Material.NETHERITE_HELMET, "&3PRO Helmet", Map.of("protection", 3, "unbreaking", 3)));
-        items.add(createItem(Material.NETHERITE_CHESTPLATE, "&3PRO Chestplate", Map.of("protection", 3, "unbreaking", 3)));
-        items.add(createItem(Material.NETHERITE_LEGGINGS, "&3PRO Leggings", Map.of("protection", 3, "unbreaking", 3)));
-        items.add(createItem(Material.NETHERITE_BOOTS, "&3PRO Boots", Map.of("protection", 3, "unbreaking", 3)));
-        items.add(createItem(Material.NETHERITE_SWORD, "&3PRO Sword", Map.of("sharpness", 4, "fire_aspect", 1, "unbreaking", 3)));
-        items.add(createItem(Material.NETHERITE_PICKAXE, "&3PRO Pickaxe", Map.of("efficiency", 4, "unbreaking", 3)));
-        items.add(new ItemStack(Material.GOLDEN_APPLE, 24));
+        items.add(createItem(Material.NETHERITE_HELMET, "&3&lPRO Helmet", Map.of("protection", 3, "unbreaking", 3, "mending", 1)));
+        items.add(createItem(Material.NETHERITE_CHESTPLATE, "&3&lPRO Chestplate", Map.of("protection", 3, "unbreaking", 3, "mending", 1)));
+        items.add(createItem(Material.NETHERITE_LEGGINGS, "&3&lPRO Leggings", Map.of("protection", 3, "unbreaking", 3, "mending", 1)));
+        items.add(createItem(Material.NETHERITE_BOOTS, "&3&lPRO Boots", Map.of("protection", 3, "unbreaking", 3, "mending", 1)));
+        items.add(createItem(Material.NETHERITE_SWORD, "&3&lPRO Sword", Map.of("sharpness", 4, "fire_aspect", 2, "unbreaking", 3, "mending", 1)));
+        items.add(createItem(Material.NETHERITE_PICKAXE, "&3&lPRO Pickaxe", Map.of("efficiency", 5, "fortune", 2, "unbreaking", 3, "mending", 1)));
+        items.add(new ItemStack(Material.GOLDEN_APPLE, 28));
         items.add(new ItemStack(Material.TOTEM_OF_UNDYING, 1));
         return items;
     }
@@ -212,29 +220,63 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
     }
 
     private List<ItemStack> buildImmortalKit() {
-        // Vanilla Max + ExcellentEnchants Level 4 (e.g., elemental_protection 4)
+        // Maxed Vanilla + ExcellentEnchants Level 4 (Night Vision, Water Breathing, Speed 4 - NO JUMP)
         List<ItemStack> items = new ArrayList<>();
-        Map<String, Integer> armorEnch = new LinkedHashMap<>();
-        armorEnch.put("protection", 4);
-        armorEnch.put("elemental_protection", 4);
-        armorEnch.put("unbreaking", 3);
-        armorEnch.put("mending", 1);
 
-        items.add(createItem(Material.NETHERITE_HELMET, "&5&lIMMORTAL Helmet", armorEnch));
-        items.add(createItem(Material.NETHERITE_CHESTPLATE, "&5&lIMMORTAL Chestplate", armorEnch));
-        items.add(createItem(Material.NETHERITE_LEGGINGS, "&5&lIMMORTAL Leggings", armorEnch));
-        items.add(createItem(Material.NETHERITE_BOOTS, "&5&lIMMORTAL Boots", armorEnch));
+        Map<String, Integer> helmEnch = new LinkedHashMap<>();
+        helmEnch.put("protection", 5);
+        helmEnch.put("elemental_protection", 4);
+        helmEnch.put("night_vision", 1);
+        helmEnch.put("water_breathing", 1);
+        helmEnch.put("aquatic", 1);
+        helmEnch.put("respiration", 3);
+        helmEnch.put("aqua_affinity", 1);
+        helmEnch.put("unbreaking", 4);
+        helmEnch.put("mending", 1);
+
+        Map<String, Integer> chestLegsEnch = new LinkedHashMap<>();
+        chestLegsEnch.put("protection", 5);
+        chestLegsEnch.put("elemental_protection", 4);
+        chestLegsEnch.put("fire_shield", 3);
+        chestLegsEnch.put("ice_shield", 3);
+        chestLegsEnch.put("unbreaking", 4);
+        chestLegsEnch.put("mending", 1);
+
+        Map<String, Integer> bootsEnch = new LinkedHashMap<>();
+        bootsEnch.put("protection", 5);
+        bootsEnch.put("elemental_protection", 4);
+        bootsEnch.put("speed", 4);
+        bootsEnch.put("sonic", 3);
+        bootsEnch.put("feather_falling", 4);
+        bootsEnch.put("depth_strider", 3);
+        bootsEnch.put("unbreaking", 4);
+        bootsEnch.put("mending", 1);
+
+        items.add(createItem(Material.NETHERITE_HELMET, "&5&lIMMORTAL Helmet", helmEnch));
+        items.add(createItem(Material.NETHERITE_CHESTPLATE, "&5&lIMMORTAL Chestplate", chestLegsEnch));
+        items.add(createItem(Material.NETHERITE_LEGGINGS, "&5&lIMMORTAL Leggings", chestLegsEnch));
+        items.add(createItem(Material.NETHERITE_BOOTS, "&5&lIMMORTAL Boots", bootsEnch));
 
         Map<String, Integer> swordEnch = new LinkedHashMap<>();
-        swordEnch.put("sharpness", 5);
+        swordEnch.put("sharpness", 6);
         swordEnch.put("fire_aspect", 2);
         swordEnch.put("vampire", 3);
         swordEnch.put("rage", 3);
-        swordEnch.put("unbreaking", 3);
+        swordEnch.put("ice_aspect", 3);
+        swordEnch.put("unbreaking", 4);
         swordEnch.put("mending", 1);
 
+        Map<String, Integer> pickEnch = new LinkedHashMap<>();
+        pickEnch.put("efficiency", 6);
+        pickEnch.put("fortune", 4);
+        pickEnch.put("tunnel", 2);
+        pickEnch.put("veinminer", 3);
+        pickEnch.put("smelter", 1);
+        pickEnch.put("unbreaking", 4);
+        pickEnch.put("mending", 1);
+
         items.add(createItem(Material.NETHERITE_SWORD, "&5&lIMMORTAL Sword", swordEnch));
-        items.add(createItem(Material.NETHERITE_PICKAXE, "&5&lIMMORTAL Pickaxe", Map.of("efficiency", 5, "fortune", 3, "tunnel", 2, "unbreaking", 3, "mending", 1)));
+        items.add(createItem(Material.NETHERITE_PICKAXE, "&5&lIMMORTAL Pickaxe", pickEnch));
         items.add(new ItemStack(Material.GOLDEN_APPLE, 48));
         items.add(new ItemStack(Material.ENCHANTED_GOLDEN_APPLE, 8));
         items.add(new ItemStack(Material.TOTEM_OF_UNDYING, 3));
@@ -242,36 +284,67 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
     }
 
     private List<ItemStack> buildSupremeKit() {
-        // Overpowered Maxed: Protection VIII/IX + Elemental Protection VIII + High Enchants
+        // Ultra Maxed: Protection VIII/IX + Elemental Protection VIII + Night Vision + Water Breathing + Speed 5 (NO JUMP)
         List<ItemStack> items = new ArrayList<>();
-        Map<String, Integer> helmBootsEnch = new LinkedHashMap<>();
-        helmBootsEnch.put("protection", 8);
-        helmBootsEnch.put("elemental_protection", 8);
-        helmBootsEnch.put("unbreaking", 5);
-        helmBootsEnch.put("mending", 1);
+
+        Map<String, Integer> helmEnch = new LinkedHashMap<>();
+        helmEnch.put("protection", 8);
+        helmEnch.put("elemental_protection", 8);
+        helmEnch.put("night_vision", 1);
+        helmEnch.put("water_breathing", 1);
+        helmEnch.put("aquatic", 1);
+        helmEnch.put("respiration", 5);
+        helmEnch.put("aqua_affinity", 1);
+        helmEnch.put("unbreaking", 6);
+        helmEnch.put("mending", 1);
 
         Map<String, Integer> chestLegsEnch = new LinkedHashMap<>();
         chestLegsEnch.put("protection", 9);
         chestLegsEnch.put("elemental_protection", 8);
-        chestLegsEnch.put("unbreaking", 5);
+        chestLegsEnch.put("fire_shield", 4);
+        chestLegsEnch.put("ice_shield", 4);
+        chestLegsEnch.put("hardened", 3);
+        chestLegsEnch.put("unbreaking", 6);
         chestLegsEnch.put("mending", 1);
 
-        items.add(createItem(Material.NETHERITE_HELMET, "&d&lSUPREME Helmet", helmBootsEnch));
-        items.add(createItem(Material.NETHERITE_CHESTPLATE, "&d&lSUPREME Chestplate", chestLegsEnch));
-        items.add(createItem(Material.NETHERITE_LEGGINGS, "&d&lSUPREME Leggings", chestLegsEnch));
-        items.add(createItem(Material.NETHERITE_BOOTS, "&d&lSUPREME Boots", helmBootsEnch));
+        Map<String, Integer> bootsEnch = new LinkedHashMap<>();
+        bootsEnch.put("protection", 8);
+        bootsEnch.put("elemental_protection", 8);
+        bootsEnch.put("speed", 5);
+        bootsEnch.put("sonic", 4);
+        bootsEnch.put("feather_falling", 6);
+        bootsEnch.put("depth_strider", 4);
+        bootsEnch.put("unbreaking", 6);
+        bootsEnch.put("mending", 1);
+
+        items.add(createItem(Material.NETHERITE_HELMET, gradient("SUPREME Helmet", "#D946EF", "#FAE8FF", true), helmEnch));
+        items.add(createItem(Material.NETHERITE_CHESTPLATE, gradient("SUPREME Chestplate", "#D946EF", "#FAE8FF", true), chestLegsEnch));
+        items.add(createItem(Material.NETHERITE_LEGGINGS, gradient("SUPREME Leggings", "#D946EF", "#FAE8FF", true), chestLegsEnch));
+        items.add(createItem(Material.NETHERITE_BOOTS, gradient("SUPREME Boots", "#D946EF", "#FAE8FF", true), bootsEnch));
 
         Map<String, Integer> swordEnch = new LinkedHashMap<>();
         swordEnch.put("sharpness", 8);
         swordEnch.put("fire_aspect", 3);
         swordEnch.put("vampire", 4);
         swordEnch.put("rage", 4);
-        swordEnch.put("unbreaking", 5);
+        swordEnch.put("ice_aspect", 3);
+        swordEnch.put("thunder", 3);
+        swordEnch.put("unbreaking", 6);
         swordEnch.put("mending", 1);
 
-        items.add(createItem(Material.NETHERITE_SWORD, "&d&lSUPREME Sword", swordEnch));
-        items.add(createItem(Material.NETHERITE_AXE, "&d&lSUPREME Axe", Map.of("sharpness", 8, "efficiency", 7, "unbreaking", 5, "mending", 1)));
-        items.add(createItem(Material.NETHERITE_PICKAXE, "&d&lSUPREME Pickaxe", Map.of("efficiency", 7, "fortune", 5, "unbreaking", 5, "mending", 1)));
+        Map<String, Integer> pickEnch = new LinkedHashMap<>();
+        pickEnch.put("efficiency", 8);
+        pickEnch.put("fortune", 5);
+        pickEnch.put("tunnel", 3);
+        pickEnch.put("veinminer", 4);
+        pickEnch.put("smelter", 1);
+        pickEnch.put("haste", 3);
+        pickEnch.put("unbreaking", 6);
+        pickEnch.put("mending", 1);
+
+        items.add(createItem(Material.NETHERITE_SWORD, gradient("SUPREME Sword", "#D946EF", "#FAE8FF", true), swordEnch));
+        items.add(createItem(Material.NETHERITE_AXE, gradient("SUPREME Axe", "#D946EF", "#FAE8FF", true), Map.of("sharpness", 8, "efficiency", 8, "unbreaking", 6, "mending", 1)));
+        items.add(createItem(Material.NETHERITE_PICKAXE, gradient("SUPREME Pickaxe", "#D946EF", "#FAE8FF", true), pickEnch));
         items.add(new ItemStack(Material.GOLDEN_APPLE, 64));
         items.add(new ItemStack(Material.ENCHANTED_GOLDEN_APPLE, 16));
         items.add(new ItemStack(Material.TOTEM_OF_UNDYING, 4));
@@ -279,29 +352,67 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
     }
 
     private List<ItemStack> buildFireKit() {
-        // Top Tier Server Rank Kit (Protection IX + Elemental Protection VIII + Full PvP Supply)
+        // Top Tier Server Rank Kit: Protection IX + Elemental Protection VIII + Full ExcellentEnchants (Night Vision, Water Breathing, Speed 5 - NO JUMP)
         List<ItemStack> items = new ArrayList<>();
-        Map<String, Integer> fireArmorEnch = new LinkedHashMap<>();
-        fireArmorEnch.put("protection", 9);
-        fireArmorEnch.put("elemental_protection", 8);
-        fireArmorEnch.put("unbreaking", 6);
-        fireArmorEnch.put("mending", 1);
 
-        items.add(createItem(Material.NETHERITE_HELMET, "&c&lFIRE God Helmet", fireArmorEnch));
-        items.add(createItem(Material.NETHERITE_CHESTPLATE, "&c&lFIRE God Chestplate", fireArmorEnch));
-        items.add(createItem(Material.NETHERITE_LEGGINGS, "&c&lFIRE God Leggings", fireArmorEnch));
-        items.add(createItem(Material.NETHERITE_BOOTS, "&c&lFIRE God Boots", fireArmorEnch));
+        Map<String, Integer> helmEnch = new LinkedHashMap<>();
+        helmEnch.put("protection", 9);
+        helmEnch.put("elemental_protection", 8);
+        helmEnch.put("night_vision", 1);
+        helmEnch.put("water_breathing", 1);
+        helmEnch.put("aquatic", 1);
+        helmEnch.put("respiration", 5);
+        helmEnch.put("aqua_affinity", 1);
+        helmEnch.put("unbreaking", 7);
+        helmEnch.put("mending", 1);
 
-        Map<String, Integer> fireSwordEnch = new LinkedHashMap<>();
-        fireSwordEnch.put("sharpness", 9);
-        fireSwordEnch.put("fire_aspect", 3);
-        fireSwordEnch.put("vampire", 5);
-        fireSwordEnch.put("rage", 5);
-        fireSwordEnch.put("unbreaking", 6);
-        fireSwordEnch.put("mending", 1);
+        Map<String, Integer> chestLegsEnch = new LinkedHashMap<>();
+        chestLegsEnch.put("protection", 9);
+        chestLegsEnch.put("elemental_protection", 8);
+        chestLegsEnch.put("fire_shield", 5);
+        chestLegsEnch.put("ice_shield", 5);
+        chestLegsEnch.put("hardened", 4);
+        chestLegsEnch.put("unbreaking", 7);
+        chestLegsEnch.put("mending", 1);
 
-        items.add(createItem(Material.NETHERITE_SWORD, "&c&lFIRE God Blade", fireSwordEnch));
-        items.add(createItem(Material.NETHERITE_AXE, "&c&lFIRE God Cleaver", Map.of("sharpness", 9, "efficiency", 8, "unbreaking", 6, "mending", 1)));
+        Map<String, Integer> bootsEnch = new LinkedHashMap<>();
+        bootsEnch.put("protection", 9);
+        bootsEnch.put("elemental_protection", 8);
+        bootsEnch.put("speed", 5);
+        bootsEnch.put("sonic", 5);
+        bootsEnch.put("feather_falling", 6);
+        bootsEnch.put("depth_strider", 4);
+        bootsEnch.put("unbreaking", 7);
+        bootsEnch.put("mending", 1);
+
+        items.add(createItem(Material.NETHERITE_HELMET, gradient("FIRE God Helmet", "#FF2A00", "#FFD000", true), helmEnch));
+        items.add(createItem(Material.NETHERITE_CHESTPLATE, gradient("FIRE God Chestplate", "#FF2A00", "#FFD000", true), chestLegsEnch));
+        items.add(createItem(Material.NETHERITE_LEGGINGS, gradient("FIRE God Leggings", "#FF2A00", "#FFD000", true), chestLegsEnch));
+        items.add(createItem(Material.NETHERITE_BOOTS, gradient("FIRE God Boots", "#FF2A00", "#FFD000", true), bootsEnch));
+
+        Map<String, Integer> swordEnch = new LinkedHashMap<>();
+        swordEnch.put("sharpness", 9);
+        swordEnch.put("fire_aspect", 3);
+        swordEnch.put("vampire", 5);
+        swordEnch.put("rage", 5);
+        swordEnch.put("ice_aspect", 4);
+        swordEnch.put("thunder", 4);
+        swordEnch.put("unbreaking", 7);
+        swordEnch.put("mending", 1);
+
+        Map<String, Integer> pickEnch = new LinkedHashMap<>();
+        pickEnch.put("efficiency", 9);
+        pickEnch.put("fortune", 5);
+        pickEnch.put("tunnel", 3);
+        pickEnch.put("veinminer", 5);
+        pickEnch.put("smelter", 1);
+        pickEnch.put("haste", 4);
+        pickEnch.put("unbreaking", 7);
+        pickEnch.put("mending", 1);
+
+        items.add(createItem(Material.NETHERITE_SWORD, gradient("FIRE God Blade", "#FF2A00", "#FFD000", true), swordEnch));
+        items.add(createItem(Material.NETHERITE_AXE, gradient("FIRE God Cleaver", "#FF2A00", "#FFD000", true), Map.of("sharpness", 9, "efficiency", 9, "unbreaking", 7, "mending", 1)));
+        items.add(createItem(Material.NETHERITE_PICKAXE, gradient("FIRE God Drill", "#FF2A00", "#FFD000", true), pickEnch));
         items.add(new ItemStack(Material.GOLDEN_APPLE, 64));
         items.add(new ItemStack(Material.ENCHANTED_GOLDEN_APPLE, 32));
         items.add(new ItemStack(Material.TOTEM_OF_UNDYING, 6));
@@ -311,14 +422,13 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
     }
 
     private List<ItemStack> buildMediaKit() {
-        // Balanced Vanilla Maxed Netherite Set (No OP/Custom Enchants)
         List<ItemStack> items = new ArrayList<>();
-        items.add(createItem(Material.NETHERITE_HELMET, "&e&lMEDIA Helmet", Map.of("protection", 4, "unbreaking", 3, "mending", 1)));
-        items.add(createItem(Material.NETHERITE_CHESTPLATE, "&e&lMEDIA Chestplate", Map.of("protection", 4, "unbreaking", 3, "mending", 1)));
-        items.add(createItem(Material.NETHERITE_LEGGINGS, "&e&lMEDIA Leggings", Map.of("protection", 4, "unbreaking", 3, "mending", 1)));
-        items.add(createItem(Material.NETHERITE_BOOTS, "&e&lMEDIA Boots", Map.of("protection", 4, "unbreaking", 3, "mending", 1, "feather_falling", 4)));
-        items.add(createItem(Material.NETHERITE_SWORD, "&e&lMEDIA Sword", Map.of("sharpness", 5, "unbreaking", 3, "mending", 1)));
-        items.add(createItem(Material.NETHERITE_PICKAXE, "&e&lMEDIA Pickaxe", Map.of("efficiency", 5, "unbreaking", 3, "mending", 1)));
+        items.add(createItem(Material.NETHERITE_HELMET, "&d&lMEDIA Helmet", Map.of("protection", 4, "unbreaking", 3, "mending", 1)));
+        items.add(createItem(Material.NETHERITE_CHESTPLATE, "&d&lMEDIA Chestplate", Map.of("protection", 4, "unbreaking", 3, "mending", 1)));
+        items.add(createItem(Material.NETHERITE_LEGGINGS, "&d&lMEDIA Leggings", Map.of("protection", 4, "unbreaking", 3, "mending", 1)));
+        items.add(createItem(Material.NETHERITE_BOOTS, "&d&lMEDIA Boots", Map.of("protection", 4, "unbreaking", 3, "mending", 1, "feather_falling", 4)));
+        items.add(createItem(Material.NETHERITE_SWORD, "&d&lMEDIA Sword", Map.of("sharpness", 5, "unbreaking", 3, "mending", 1)));
+        items.add(createItem(Material.NETHERITE_PICKAXE, "&d&lMEDIA Pickaxe", Map.of("efficiency", 5, "unbreaking", 3, "mending", 1)));
         items.add(new ItemStack(Material.GOLDEN_APPLE, 32));
         items.add(new ItemStack(Material.TOTEM_OF_UNDYING, 2));
         return items;
@@ -341,7 +451,6 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
     }
 
     private Enchantment findEnchantment(String keyName) {
-        // Checks both minecraft: and excellentenchants: namespaces safely
         Enchantment ench = Registry.ENCHANTMENT.get(NamespacedKey.minecraft(keyName.toLowerCase()));
         if (ench != null) return ench;
 
@@ -359,14 +468,14 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
         return null;
     }
 
-    // --- RANK MANAGEMENT & EVENTS ---
+    // --- RANK MANAGEMENT, TAB LIST, NAMETAG & CHAT ---
 
     @EventHandler
     public void onPlayerJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
         String path = "players." + player.getUniqueId() + ".rank";
         if (!dataConfig.contains(path)) {
-            dataConfig.set(path, "member"); // Auto-assign Member rank to every player
+            dataConfig.set(path, "member");
             saveDataFile();
         }
         applyPlayerRank(player);
@@ -390,9 +499,32 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
         }
         attachments.put(player.getUniqueId(), attachment);
 
-        String formattedName = color(rank.prefix + " &f" + player.getName());
-        player.setDisplayName(formattedName);
-        player.setPlayerListName(formattedName);
+        // Apply Prefix to Chat, Tab List, and Above-Head Nametag
+        String fullDisplay = rank.prefix + " " + ChatColor.WHITE + player.getName();
+        player.setDisplayName(fullDisplay);
+        player.setPlayerListName(fullDisplay);
+
+        updateScoreboardTeam(player, rank);
+    }
+
+    private void updateScoreboardTeam(Player player, RankData rank) {
+        Scoreboard board = Bukkit.getScoreboardManager().getMainScoreboard();
+        // Remove player from old rank teams
+        for (Team t : board.getTeams()) {
+            if (t.getName().startsWith("mx_") && t.hasEntry(player.getName())) {
+                t.removeEntry(player.getName());
+            }
+        }
+
+        String teamName = "mx_" + rank.sortOrder;
+        Team team = board.getTeam(teamName);
+        if (team == null) {
+            team = board.registerNewTeam(teamName);
+        }
+        team.setPrefix(rank.prefix + " ");
+        team.setColor(ChatColor.WHITE);
+        team.addEntry(player.getName());
+        player.setScoreboard(board);
     }
 
     @EventHandler
@@ -400,39 +532,59 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
         Player player = event.getPlayer();
         String rankKey = dataConfig.getString("players." + player.getUniqueId() + ".rank", "member").toLowerCase();
         RankData rank = ranks.getOrDefault(rankKey, ranks.get("member"));
-        event.setFormat(color(rank.prefix + " &f%s &8» &7%s"));
+        // Format: <OWNER> minx_gamer » message
+        event.setFormat(rank.prefix + " " + ChatColor.WHITE + "%s " + ChatColor.DARK_GRAY + "» " + ChatColor.GRAY + "%s");
     }
 
-    // --- SHULKER BOX GUI MENU (27 SLOTS) ---
+    // --- ADVANCED SHULKER BOX GUI MENU (27 SLOTS) ---
 
     public void openKitsMenu(Player player) {
         Inventory gui = Bukkit.createInventory(null, 27, GUI_TITLE);
 
-        // Fill background with dark glass panes
-        ItemStack glass = new ItemStack(Material.BLACK_STAINED_GLASS_PANE);
-        ItemMeta glassMeta = glass.getItemMeta();
-        if (glassMeta != null) {
-            glassMeta.setDisplayName(" ");
-            glass.setItemMeta(glassMeta);
-        }
+        ItemStack darkGlass = createGuiFiller(Material.BLACK_STAINED_GLASS_PANE, " ");
+        ItemStack cyanGlass = createGuiFiller(Material.CYAN_STAINED_GLASS_PANE, " ");
+
         for (int i = 0; i < 27; i++) {
-            gui.setItem(i, glass);
+            gui.setItem(i, darkGlass);
         }
+        // Stylish corner & top/bottom accents
+        int[] accentSlots = {0, 1, 7, 8, 9, 17, 18, 19, 25, 26};
+        for (int slot : accentSlots) {
+            gui.setItem(slot, cyanGlass);
+        }
+
+        // Player Rank Info Star at Slot 4 (Top Center)
+        String rankKey = dataConfig.getString("players." + player.getUniqueId() + ".rank", "member").toLowerCase();
+        RankData currentRank = ranks.getOrDefault(rankKey, ranks.get("member"));
+        ItemStack infoItem = new ItemStack(Material.NETHER_STAR);
+        ItemMeta infoMeta = infoItem.getItemMeta();
+        if (infoMeta != null) {
+            infoMeta.setDisplayName(gradient("Minex SMP Profile", "#38BDF8", "#FFFFFF", true));
+            infoMeta.setLore(Arrays.asList(
+                    color("&8&m-------------------------"),
+                    color("&7Player: &f" + player.getName()),
+                    color("&7Active Rank: ") + currentRank.prefix,
+                    color("&7Kit Cooldown: &e7 Days"),
+                    color("&8&m-------------------------")
+            ));
+            infoItem.setItemMeta(infoMeta);
+        }
+        gui.setItem(4, infoItem);
 
         // Place 9 Shulker Boxes
         for (KitData kit : kits.values()) {
             ItemStack shulker = new ItemStack(kit.icon);
             ItemMeta meta = shulker.getItemMeta();
             if (meta != null) {
-                meta.setDisplayName(color(kit.displayName));
+                meta.setDisplayName(kit.displayName);
                 List<String> lore = new ArrayList<>();
-                lore.add(color("&8&m-----------------------"));
+                lore.add(color("&8&m-------------------------"));
 
                 boolean hasPerm = player.hasPermission("minex.kit." + kit.id) || player.isOp();
                 long remaining = getRemainingCooldown(player.getUniqueId(), kit.id);
 
                 if (!hasPerm) {
-                    lore.add(color("&c✖ Status: &4Locked (Requires " + kit.id.toUpperCase() + " Rank)"));
+                    lore.add(color("&c✖ Status: &4Locked (Requires " + kit.id.toUpperCase() + ")"));
                 } else if (remaining > 0) {
                     lore.add(color("&e⏳ Cooldown: &f" + formatDuration(remaining)));
                 } else {
@@ -442,9 +594,10 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
                 lore.add("");
                 lore.add(color("&e▸ Left-Click &7to Claim Kit"));
                 lore.add(color("&b▸ Right-Click &7to Preview Items"));
-                lore.add(color("&8&m-----------------------"));
+                lore.add(color("&8&m-------------------------"));
 
                 meta.setLore(lore);
+                meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
                 shulker.setItemMeta(meta);
             }
             gui.setItem(kit.slot, shulker);
@@ -453,8 +606,18 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
         player.openInventory(gui);
     }
 
+    private ItemStack createGuiFiller(Material mat, String name) {
+        ItemStack item = new ItemStack(mat);
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            meta.setDisplayName(name);
+            item.setItemMeta(meta);
+        }
+        return item;
+    }
+
     private void openPreviewMenu(Player player, KitData kit) {
-        Inventory preview = Bukkit.createInventory(null, 27, PREVIEW_PREFIX + ChatColor.stripColor(color(kit.displayName)));
+        Inventory preview = Bukkit.createInventory(null, 27, PREVIEW_PREFIX + ChatColor.stripColor(kit.displayName));
         for (ItemStack item : kit.items) {
             preview.addItem(item.clone());
         }
@@ -514,7 +677,6 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
             return;
         }
 
-        // Give items (drop on ground if inventory is full)
         for (ItemStack item : kit.items) {
             HashMap<Integer, ItemStack> leftover = player.getInventory().addItem(item.clone());
             for (ItemStack drop : leftover.values()) {
@@ -526,7 +688,7 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
         saveDataFile();
 
         player.closeInventory();
-        player.sendMessage(color("&a&lMinex SMP &8» &aAapne safaltapoorvak " + kit.displayName + " &aclaim kar li hai! Agli kit 7 din baad milegi."));
+        player.sendMessage(color("&a&lMinex SMP &8» &aAapne safaltapoorvak ") + kit.displayName + color(" &aclaim kar li hai! Agli kit 7 din baad milegi."));
         player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
     }
 
@@ -560,7 +722,11 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
         }
 
         if (cmd.equals("ranks")) {
-            sender.sendMessage(color("&6&lMinex SMP Ranks &8» &f" + String.join(", ", ranks.keySet()).toUpperCase()));
+            List<String> badges = new ArrayList<>();
+            for (RankData r : ranks.values()) {
+                badges.add(r.prefix);
+            }
+            sender.sendMessage(color("&6&lMinex SMP Ranks &8» ") + String.join(" ", badges));
             return true;
         }
 
@@ -591,8 +757,8 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
             applyPlayerRank(target);
 
             RankData rank = ranks.get(rankInput);
-            sender.sendMessage(color("&a&lMinex SMP &8» &f" + target.getName() + " &ako " + rank.prefix + " &arank de di gayi hai!"));
-            target.sendMessage(color("&a&lMinex SMP &8» &aAapki nayi rank ab " + rank.prefix + " &ahai!"));
+            sender.sendMessage(color("&a&lMinex SMP &8» &f" + target.getName() + " &ako ") + rank.prefix + color(" &arank de di gayi hai!"));
+            target.sendMessage(color("&a&lMinex SMP &8» &aAapki nayi rank ab ") + rank.prefix + color(" &ahai!"));
             return true;
         }
 
@@ -603,7 +769,7 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (command.getName().equalsIgnoreCase("setrank")) {
             if (args.length == 1) {
-                return null; // Default online player list
+                return null;
             } else if (args.length == 2) {
                 List<String> list = new ArrayList<>();
                 for (String r : ranks.keySet()) {
@@ -617,6 +783,35 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
         return Collections.emptyList();
     }
 
+    // --- HEX GRADIENT & COLOR HELPERS ---
+
+    private static String formatBadge(String text, String startHex, String endHex) {
+        ChatColor bracketColor = ChatColor.of(startHex);
+        return bracketColor + "" + ChatColor.BOLD + "<" + gradient(text, startHex, endHex, true) + bracketColor + "" + ChatColor.BOLD + ">";
+    }
+
+    private static String gradient(String text, String startHex, String endHex, boolean bold) {
+        Color c1 = Color.decode(startHex);
+        Color c2 = Color.decode(endHex);
+        int length = text.length();
+        StringBuilder sb = new StringBuilder();
+
+        for (int i = 0; i < length; i++) {
+            float ratio = (length == 1) ? 0f : (float) i / (length - 1);
+            int r = (int) (c1.getRed() + ratio * (c2.getRed() - c1.getRed()));
+            int g = (int) (c1.getGreen() + ratio * (c2.getGreen() - c1.getGreen()));
+            int b = (int) (c1.getBlue() + ratio * (c2.getBlue() - c1.getBlue()));
+
+            ChatColor stepColor = ChatColor.of(new Color(r, g, b));
+            sb.append(stepColor);
+            if (bold) {
+                sb.append(ChatColor.BOLD);
+            }
+            sb.append(text.charAt(i));
+        }
+        return sb.toString();
+    }
+
     private String color(String text) {
         return ChatColor.translateAlternateColorCodes('&', text);
     }
@@ -626,13 +821,13 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
     private static class RankData {
         final String name;
         final String prefix;
-        final int weight;
+        final String sortOrder;
         final List<String> permissions;
 
-        RankData(String name, String prefix, int weight, List<String> permissions) {
+        RankData(String name, String prefix, String sortOrder, List<String> permissions) {
             this.name = name;
             this.prefix = prefix;
-            this.weight = weight;
+            this.sortOrder = sortOrder;
             this.permissions = permissions;
         }
     }
