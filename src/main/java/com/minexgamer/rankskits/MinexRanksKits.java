@@ -1,5 +1,6 @@
 package com.minexgamer.rankskits;
 
+import me.clip.placeholderapi.expansion.PlaceholderExpansion;
 import net.md_5.bungee.api.ChatColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -62,12 +63,13 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
         for (Player player : Bukkit.getOnlinePlayers()) {
             applyPlayerRank(player);
         }
+
         if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) {
             new MinexPlaceholderExpansion(this).register();
             getLogger().info("PlaceholderAPI hooked! Use %minex_rank% in your scoreboard.");
         }
 
-        getLogger().info("MinexRanksKits v2.0 (Gradient Ranks + Tab/Nametag + Maxed Kits) Enabled!");
+        getLogger().info("MinexRanksKits v2.0 (Gradient Ranks + Tab/Nametag + PAPI + Maxed Kits) Enabled!");
     }
 
     @Override
@@ -103,7 +105,7 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
     }
 
     private void setupDefaultRanks() {
-        // BulletMC / Hypixel Style <Rank> Gradient Badges (Weight controls Tab sorting order: 01 = Top)
+        // BulletMC / Hypixel Style <Rank> Gradient Badges (01 = Top in Tab)
         ranks.put("owner", new RankData("OWNER", formatBadge("OWNER", "#38BDF8", "#FFFFFF"), "01_owner",
                 Arrays.asList("*")));
         ranks.put("developer", new RankData("DEVELOPER", formatBadge("DEV", "#06B6D4", "#A5F3FC"), "02_dev",
@@ -208,7 +210,6 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
     }
 
     private List<ItemStack> buildLegendKit() {
-        // Pure Vanilla Maxed Out Netherite (No ExcellentEnchants)
         List<ItemStack> items = new ArrayList<>();
         items.add(createItem(Material.NETHERITE_HELMET, "&6&lLEGEND Helmet", Map.of("protection", 4, "unbreaking", 3, "mending", 1, "respiration", 3, "aqua_affinity", 1)));
         items.add(createItem(Material.NETHERITE_CHESTPLATE, "&6&lLEGEND Chestplate", Map.of("protection", 4, "unbreaking", 3, "mending", 1)));
@@ -224,7 +225,6 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
     }
 
     private List<ItemStack> buildImmortalKit() {
-        // Maxed Vanilla + ExcellentEnchants Level 4 (Night Vision, Water Breathing, Speed 4 - NO JUMP)
         List<ItemStack> items = new ArrayList<>();
 
         Map<String, Integer> helmEnch = new LinkedHashMap<>();
@@ -288,7 +288,6 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
     }
 
     private List<ItemStack> buildSupremeKit() {
-        // Ultra Maxed: Protection VIII/IX + Elemental Protection VIII + Night Vision + Water Breathing + Speed 5 (NO JUMP)
         List<ItemStack> items = new ArrayList<>();
 
         Map<String, Integer> helmEnch = new LinkedHashMap<>();
@@ -356,7 +355,6 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
     }
 
     private List<ItemStack> buildFireKit() {
-        // Top Tier Server Rank Kit: Protection IX + Elemental Protection VIII + Full ExcellentEnchants (Night Vision, Water Breathing, Speed 5 - NO JUMP)
         List<ItemStack> items = new ArrayList<>();
 
         Map<String, Integer> helmEnch = new LinkedHashMap<>();
@@ -503,7 +501,6 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
         }
         attachments.put(player.getUniqueId(), attachment);
 
-        // Apply Prefix to Chat, Tab List, and Above-Head Nametag
         String fullDisplay = rank.prefix + " " + ChatColor.WHITE + player.getName();
         player.setDisplayName(fullDisplay);
         player.setPlayerListName(fullDisplay);
@@ -513,7 +510,6 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
 
     private void updateScoreboardTeam(Player player, RankData rank) {
         Scoreboard board = Bukkit.getScoreboardManager().getMainScoreboard();
-        // Remove player from old rank teams
         for (Team t : board.getTeams()) {
             if (t.getName().startsWith("mx_") && t.hasEntry(player.getName())) {
                 t.removeEntry(player.getName());
@@ -536,7 +532,6 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
         Player player = event.getPlayer();
         String rankKey = dataConfig.getString("players." + player.getUniqueId() + ".rank", "member").toLowerCase();
         RankData rank = ranks.getOrDefault(rankKey, ranks.get("member"));
-        // Format: <OWNER> minx_gamer » message
         event.setFormat(rank.prefix + " " + ChatColor.WHITE + "%s " + ChatColor.DARK_GRAY + "» " + ChatColor.GRAY + "%s");
     }
 
@@ -551,13 +546,11 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
         for (int i = 0; i < 27; i++) {
             gui.setItem(i, darkGlass);
         }
-        // Stylish corner & top/bottom accents
         int[] accentSlots = {0, 1, 7, 8, 9, 17, 18, 19, 25, 26};
         for (int slot : accentSlots) {
             gui.setItem(slot, cyanGlass);
         }
 
-        // Player Rank Info Star at Slot 4 (Top Center)
         String rankKey = dataConfig.getString("players." + player.getUniqueId() + ".rank", "member").toLowerCase();
         RankData currentRank = ranks.getOrDefault(rankKey, ranks.get("member"));
         ItemStack infoItem = new ItemStack(Material.NETHER_STAR);
@@ -575,7 +568,6 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
         }
         gui.setItem(4, infoItem);
 
-        // Place 9 Shulker Boxes
         for (KitData kit : kits.values()) {
             ItemStack shulker = new ItemStack(kit.icon);
             ItemMeta meta = shulker.getItemMeta();
@@ -820,38 +812,7 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
         return ChatColor.translateAlternateColorCodes('&', text);
     }
 
-    // --- HELPER DATA CLASSES ---
-
-    private static class RankData {
-        final String name;
-        final String prefix;
-        final String sortOrder;
-        final List<String> permissions;
-
-        RankData(String name, String prefix, String sortOrder, List<String> permissions) {
-            this.name = name;
-            this.prefix = prefix;
-            this.sortOrder = sortOrder;
-            this.permissions = permissions;
-        }
-    }
-
-    private static class KitData {
-        final String id;
-        final String displayName;
-        final Material icon;
-        final int slot;
-        final List<ItemStack> items;
-
-        KitData(String id, String displayName, Material icon, int slot, List<ItemStack> items) {
-            this.id = id;
-            this.displayName = displayName;
-            this.icon = icon;
-            this.slot = slot;
-            this.items = items;
-        }
-    }
-}
+    // --- PLACEHOLDERAPI EXPANSION (%minex_rank%, %minex_prefix%, %minex_rank_name%) ---
 
     public String getPlayerRankBadge(UUID uuid) {
         String rankKey = dataConfig.getString("players." + uuid + ".rank", "member").toLowerCase();
@@ -904,3 +865,36 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
             return null;
         }
     }
+
+    // --- HELPER DATA CLASSES ---
+
+    private static class RankData {
+        final String name;
+        final String prefix;
+        final String sortOrder;
+        final List<String> permissions;
+
+        RankData(String name, String prefix, String sortOrder, List<String> permissions) {
+            this.name = name;
+            this.prefix = prefix;
+            this.sortOrder = sortOrder;
+            this.permissions = permissions;
+        }
+    }
+
+    private static class KitData {
+        final String id;
+        final String displayName;
+        final Material icon;
+        final int slot;
+        final List<ItemStack> items;
+
+        KitData(String id, String displayName, Material icon, int slot, List<ItemStack> items) {
+            this.id = id;
+            this.displayName = displayName;
+            this.icon = icon;
+            this.slot = slot;
+            this.items = items;
+        }
+    }
+}
