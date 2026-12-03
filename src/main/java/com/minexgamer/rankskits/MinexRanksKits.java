@@ -62,6 +62,10 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
         for (Player player : Bukkit.getOnlinePlayers()) {
             applyPlayerRank(player);
         }
+        if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) {
+            new MinexPlaceholderExpansion(this).register();
+            getLogger().info("PlaceholderAPI hooked! Use %minex_rank% in your scoreboard.");
+        }
 
         getLogger().info("MinexRanksKits v2.0 (Gradient Ranks + Tab/Nametag + Maxed Kits) Enabled!");
     }
@@ -848,3 +852,55 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
         }
     }
 }
+
+    public String getPlayerRankBadge(UUID uuid) {
+        String rankKey = dataConfig.getString("players." + uuid + ".rank", "member").toLowerCase();
+        RankData rank = ranks.getOrDefault(rankKey, ranks.get("member"));
+        return rank.prefix;
+    }
+
+    public String getPlayerRankName(UUID uuid) {
+        String rankKey = dataConfig.getString("players." + uuid + ".rank", "member").toLowerCase();
+        RankData rank = ranks.getOrDefault(rankKey, ranks.get("member"));
+        return rank.name;
+    }
+
+    private static class MinexPlaceholderExpansion extends PlaceholderExpansion {
+        private final MinexRanksKits plugin;
+
+        public MinexPlaceholderExpansion(MinexRanksKits plugin) {
+            this.plugin = plugin;
+        }
+
+        @Override
+        public String getIdentifier() {
+            return "minex";
+        }
+
+        @Override
+        public String getAuthor() {
+            return "MinexGamer";
+        }
+
+        @Override
+        public String getVersion() {
+            return "1.0.0";
+        }
+
+        @Override
+        public boolean persist() {
+            return true;
+        }
+
+        @Override
+        public String onPlaceholderRequest(Player player, String params) {
+            if (player == null) return "";
+            if (params.equalsIgnoreCase("rank") || params.equalsIgnoreCase("prefix")) {
+                return plugin.getPlayerRankBadge(player.getUniqueId());
+            }
+            if (params.equalsIgnoreCase("rank_name")) {
+                return plugin.getPlayerRankName(player.getUniqueId());
+            }
+            return null;
+        }
+    }
