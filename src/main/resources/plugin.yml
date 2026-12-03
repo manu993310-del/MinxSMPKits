@@ -1,0 +1,17 @@
+name: MinexRanksKits
+version: 1.0.0
+main: com.minexgamer.rankskits.MinexRanksKits
+api-version: '1.21'
+softdepend: [ExcellentEnchants, nightcore]
+description: All-in-one Pre-configured Ranks and Shulker GUI Kits for Minex SMP
+
+commands:
+  kit:
+    description: Open Minex SMP Kits Menu
+    aliases: [kits]
+  setrank:
+    description: Set a player's rank
+    usage: /setrank <player> <rank>
+    permission: minex.admin.setrank
+  ranks:
+    description: List all available ranks
