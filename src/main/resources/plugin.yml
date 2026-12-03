@@ -2,8 +2,8 @@ name: MinexRanksKits
 version: 1.0.0
 main: com.minexgamer.rankskits.MinexRanksKits
 api-version: '1.21'
-softdepend: [ExcellentEnchants, nightcore]
-description: All-in-one Pre-configured Ranks and Shulker GUI Kits for Minex SMP
+softdepend: [ExcellentEnchants, nightcore, PlaceholderAPI]
+description: All-in-one Pre-configured Ranks, PAPI Placeholders and Shulker GUI Kits for Minex SMP
 
 commands:
   kit:
@@ -15,3 +15,4 @@ commands:
     permission: minex.admin.setrank
   ranks:
     description: List all available ranks
+
