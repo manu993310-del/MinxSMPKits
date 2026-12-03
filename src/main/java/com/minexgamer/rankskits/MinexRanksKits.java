@@ -7,6 +7,7 @@ import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
 import org.bukkit.Sound;
+import org.bukkit.Statistic;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -16,10 +17,12 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemFlag;
@@ -45,8 +48,11 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
     private final Map<String, KitData> kits = new LinkedHashMap<>();
 
     private static final String GUI_TITLE = gradient("Minex SMP Kits", "#00F5FF", "#3B82F6", true);
+    private static final String FREE_RANK_TITLE = gradient("Minex SMP Free Rank", "#22C55E", "#3B82F6", true);
     private static final String PREVIEW_PREFIX = ChatColor.DARK_GRAY + "Preview: ";
-    private static final long COOLDOWN_MILLIS = TimeUnit.DAYS.toMillis(7); // 7 Days Cooldown
+    private static final long COOLDOWN_MILLIS = TimeUnit.DAYS.toMillis(7); // 7 Days Kit Cooldown
+    private static final long FREE_VIP_DURATION = TimeUnit.DAYS.toMillis(3); // 3 Days Free VIP
+    private static final int REQUIRED_PLAYTIME_SECONDS = 3600; // 1 Hour (3600 seconds)
 
     @Override
     public void onEnable() {
@@ -56,6 +62,7 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
 
         Bukkit.getPluginManager().registerEvents(this, this);
         Objects.requireNonNull(getCommand("kit")).setExecutor(this);
+        Objects.requireNonNull(getCommand("freerank")).setExecutor(this);
         Objects.requireNonNull(getCommand("setrank")).setExecutor(this);
         Objects.requireNonNull(getCommand("setrank")).setTabCompleter(this);
         Objects.requireNonNull(getCommand("ranks")).setExecutor(this);
@@ -64,12 +71,19 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
             applyPlayerRank(player);
         }
 
+        // Check every minute if any 3-day Free VIP rank has expired
+        Bukkit.getScheduler().runTaskTimer(this, () -> {
+            for (Player player : Bukkit.getOnlinePlayers()) {
+                checkTempRankExpiry(player);
+            }
+        }, 20L * 60, 20L * 60);
+
         if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) {
             new MinexPlaceholderExpansion(this).register();
             getLogger().info("PlaceholderAPI hooked! Use %minex_rank% in your scoreboard.");
         }
 
-        getLogger().info("MinexRanksKits v2.0 (Gradient Ranks + Tab/Nametag + PAPI + Maxed Kits) Enabled!");
+        getLogger().info("MinexRanksKits v3.0 (No-Bracket Ranks + Red-Blue OWNER + /freerank GUI) Enabled!");
     }
 
     @Override
@@ -105,47 +119,47 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
     }
 
     private void setupDefaultRanks() {
-        // BulletMC / Hypixel Style <Rank> Gradient Badges (01 = Top in Tab)
-        ranks.put("owner", new RankData("OWNER", formatBadge("OWNER", "#38BDF8", "#FFFFFF"), "01_owner",
+        // Clean Ranks WITHOUT < > Brackets! OWNER = Red to Blue Gradient
+        ranks.put("owner", new RankData("OWNER", gradient("OWNER", "#FF1E1E", "#2563EB", true), "01_owner",
                 Arrays.asList("*")));
-        ranks.put("developer", new RankData("DEVELOPER", formatBadge("DEV", "#06B6D4", "#A5F3FC"), "02_dev",
-                Arrays.asList("minex.staff.dev", "minex.admin.setrank")));
-        ranks.put("sr_admin", new RankData("SR_ADMIN", formatBadge("SR.ADMIN", "#DC2626", "#FCA5A5"), "03_sradmin",
-                Arrays.asList("minex.staff.sradmin", "minex.admin.setrank")));
-        ranks.put("admin", new RankData("ADMIN", formatBadge("ADMIN", "#EF4444", "#FDBA74"), "04_admin",
-                Arrays.asList("minex.staff.admin", "minex.admin.setrank")));
-        ranks.put("mod", new RankData("MOD", formatBadge("MOD", "#2563EB", "#93C5FD"), "05_mod",
-                Arrays.asList("minex.staff.mod", "minecraft.command.kick")));
-        ranks.put("helper", new RankData("HELPER", formatBadge("HELPER", "#16A34A", "#86EFAC"), "06_helper",
-                Arrays.asList("minex.staff.helper")));
-        ranks.put("trainee", new RankData("TRAINEE", formatBadge("TRAINEE", "#0D9488", "#99F6E4"), "07_trainee",
-                Arrays.asList("minex.staff.trainee")));
-        ranks.put("famous", new RankData("FAMOUS", formatBadge("FAMOUS", "#EAB308", "#FEF08A"), "08_famous",
-                Arrays.asList("minex.staff.famous")));
-        ranks.put("media", new RankData("MEDIA", formatBadge("MEDIA", "#EC4899", "#FBCFE8"), "09_media",
-                Arrays.asList("minex.kit.member", "minex.kit.media")));
+        ranks.put("developer", new RankData("DEVELOPER", gradient("DEV", "#06B6D4", "#A5F3FC", true), "02_dev",
+                Arrays.asList("minex.staff.dev", "minex.admin.setrank", "minex.kit.member")));
+        ranks.put("sr_admin", new RankData("SR_ADMIN", gradient("SR.ADMIN", "#DC2626", "#FCA5A5", true), "03_sradmin",
+                Arrays.asList("minex.staff.sradmin", "minex.admin.setrank", "minex.kit.member")));
+        ranks.put("admin", new RankData("ADMIN", gradient("ADMIN", "#EF4444", "#FDBA74", true), "04_admin",
+                Arrays.asList("minex.staff.admin", "minex.admin.setrank", "minex.kit.member")));
+        ranks.put("mod", new RankData("MOD", gradient("MOD", "#2563EB", "#93C5FD", true), "05_mod",
+                Arrays.asList("minex.staff.mod", "minecraft.command.kick", "minex.kit.member")));
+        ranks.put("helper", new RankData("HELPER", gradient("HELPER", "#16A34A", "#86EFAC", true), "06_helper",
+                Arrays.asList("minex.staff.helper", "minex.kit.member")));
+        ranks.put("trainee", new RankData("TRAINEE", gradient("TRAINEE", "#0D9488", "#99F6E4", true), "07_trainee",
+                Arrays.asList("minex.staff.trainee", "minex.kit.member")));
+        ranks.put("famous", new RankData("FAMOUS", gradient("FAMOUS", "#EAB308", "#FEF08A", true), "08_famous",
+                Arrays.asList("minex.staff.famous", "minex.kit.member")));
 
-        // Kit Ranks (Member to Fire)
-        ranks.put("fire", new RankData("FIRE", formatBadge("FIRE", "#FF2A00", "#FFD000"), "10_fire",
-                Arrays.asList("minex.kit.member", "minex.kit.vip", "minex.kit.mvp", "minex.kit.pro", "minex.kit.legend", "minex.kit.immortal", "minex.kit.supreme", "minex.kit.fire")));
-        ranks.put("supreme", new RankData("SUPREME", formatBadge("SUPREME", "#C026D3", "#F5D0FE"), "11_supreme",
-                Arrays.asList("minex.kit.member", "minex.kit.vip", "minex.kit.mvp", "minex.kit.pro", "minex.kit.legend", "minex.kit.immortal", "minex.kit.supreme")));
-        ranks.put("immortal", new RankData("IMMORTAL", formatBadge("IMMORTAL", "#7C3AED", "#DDD6FE"), "12_immortal",
-                Arrays.asList("minex.kit.member", "minex.kit.vip", "minex.kit.mvp", "minex.kit.pro", "minex.kit.legend", "minex.kit.immortal")));
-        ranks.put("legend", new RankData("LEGEND", formatBadge("LEGEND", "#F59E0B", "#FEF3C7"), "13_legend",
-                Arrays.asList("minex.kit.member", "minex.kit.vip", "minex.kit.mvp", "minex.kit.pro", "minex.kit.legend")));
-        ranks.put("pro", new RankData("PRO", formatBadge("PRO", "#0284C7", "#BAE6FD"), "14_pro",
-                Arrays.asList("minex.kit.member", "minex.kit.vip", "minex.kit.mvp", "minex.kit.pro")));
-        ranks.put("mvp", new RankData("MVP", formatBadge("MVP", "#3B82F6", "#DBEAFE"), "15_mvp",
-                Arrays.asList("minex.kit.member", "minex.kit.vip", "minex.kit.mvp")));
-        ranks.put("vip", new RankData("VIP", formatBadge("VIP", "#22C55E", "#DCFCE7"), "16_vip",
+        // Kit Ranks: ONLY Starter Kit + Their Own Rank Kit
+        ranks.put("media", new RankData("MEDIA", gradient("MEDIA", "#EC4899", "#FBCFE8", true), "09_media",
+                Arrays.asList("minex.kit.member", "minex.kit.media")));
+        ranks.put("fire", new RankData("FIRE", gradient("FIRE", "#FF2A00", "#FFD000", true), "10_fire",
+                Arrays.asList("minex.kit.member", "minex.kit.fire")));
+        ranks.put("supreme", new RankData("SUPREME", gradient("SUPREME", "#C026D3", "#F5D0FE", true), "11_supreme",
+                Arrays.asList("minex.kit.member", "minex.kit.supreme")));
+        ranks.put("immortal", new RankData("IMMORTAL", gradient("IMMORTAL", "#7C3AED", "#DDD6FE", true), "12_immortal",
+                Arrays.asList("minex.kit.member", "minex.kit.immortal")));
+        ranks.put("legend", new RankData("LEGEND", gradient("LEGEND", "#F59E0B", "#FEF3C7", true), "13_legend",
+                Arrays.asList("minex.kit.member", "minex.kit.legend")));
+        ranks.put("pro", new RankData("PRO", gradient("PRO", "#0284C7", "#BAE6FD", true), "14_pro",
+                Arrays.asList("minex.kit.member", "minex.kit.pro")));
+        ranks.put("mvp", new RankData("MVP", gradient("MVP", "#3B82F6", "#DBEAFE", true), "15_mvp",
+                Arrays.asList("minex.kit.member", "minex.kit.mvp")));
+        ranks.put("vip", new RankData("VIP", gradient("VIP", "#22C55E", "#DCFCE7", true), "16_vip",
                 Arrays.asList("minex.kit.member", "minex.kit.vip")));
-        ranks.put("member", new RankData("MEMBER", formatBadge("Member", "#9CA3AF", "#E5E7EB"), "17_member",
+        ranks.put("member", new RankData("MEMBER", gradient("Member", "#9CA3AF", "#E5E7EB", true), "17_member",
                 Arrays.asList("minex.kit.member")));
     }
 
     private void setupDefaultKits() {
-        kits.put("member", new KitData("member", gradient("Member Kit", "#9CA3AF", "#F3F4F6", true), Material.LIGHT_GRAY_SHULKER_BOX, 10, buildMemberKit()));
+        kits.put("member", new KitData("member", gradient("Starter Kit", "#9CA3AF", "#F3F4F6", true), Material.LIGHT_GRAY_SHULKER_BOX, 10, buildMemberKit()));
         kits.put("vip", new KitData("vip", gradient("VIP Kit", "#22C55E", "#BBF7D0", true), Material.LIME_SHULKER_BOX, 11, buildVipKit()));
         kits.put("mvp", new KitData("mvp", gradient("MVP Kit", "#3B82F6", "#BFDBFE", true), Material.LIGHT_BLUE_SHULKER_BOX, 12, buildMvpKit()));
         kits.put("pro", new KitData("pro", gradient("PRO Kit", "#06B6D4", "#CFFAFE", true), Material.CYAN_SHULKER_BOX, 13, buildProKit()));
@@ -156,16 +170,16 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
         kits.put("media", new KitData("media", gradient("MEDIA Kit", "#EC4899", "#FCE7F3", true), Material.PINK_SHULKER_BOX, 23, buildMediaKit()));
     }
 
-    // --- KIT BUILDERS (MAXED OUT + EXCELLENT ENCHANTS: NIGHT VISION, WATER BREATHING, SPEED - NO JUMP) ---
+    // --- KIT BUILDERS ---
 
     private List<ItemStack> buildMemberKit() {
         List<ItemStack> items = new ArrayList<>();
-        items.add(createItem(Material.IRON_HELMET, "&7Member Helmet", Map.of("protection", 2, "unbreaking", 2)));
-        items.add(createItem(Material.IRON_CHESTPLATE, "&7Member Chestplate", Map.of("protection", 2, "unbreaking", 2)));
-        items.add(createItem(Material.IRON_LEGGINGS, "&7Member Leggings", Map.of("protection", 2, "unbreaking", 2)));
-        items.add(createItem(Material.IRON_BOOTS, "&7Member Boots", Map.of("protection", 2, "unbreaking", 2)));
-        items.add(createItem(Material.IRON_SWORD, "&7Member Sword", Map.of("sharpness", 2, "unbreaking", 2)));
-        items.add(createItem(Material.IRON_PICKAXE, "&7Member Pickaxe", Map.of("efficiency", 3, "unbreaking", 2)));
+        items.add(createItem(Material.IRON_HELMET, "&7Starter Helmet", Map.of("protection", 2, "unbreaking", 2)));
+        items.add(createItem(Material.IRON_CHESTPLATE, "&7Starter Chestplate", Map.of("protection", 2, "unbreaking", 2)));
+        items.add(createItem(Material.IRON_LEGGINGS, "&7Starter Leggings", Map.of("protection", 2, "unbreaking", 2)));
+        items.add(createItem(Material.IRON_BOOTS, "&7Starter Boots", Map.of("protection", 2, "unbreaking", 2)));
+        items.add(createItem(Material.IRON_SWORD, "&7Starter Sword", Map.of("sharpness", 2, "unbreaking", 2)));
+        items.add(createItem(Material.IRON_PICKAXE, "&7Starter Pickaxe", Map.of("efficiency", 3, "unbreaking", 2)));
         items.add(new ItemStack(Material.COOKED_BEEF, 32));
         return items;
     }
@@ -470,7 +484,21 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
         return null;
     }
 
-    // --- RANK MANAGEMENT, TAB LIST, NAMETAG & CHAT ---
+    // --- COMMAND INTERCEPTOR FOR NORMAL PLAYERS ---
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onCommandPreprocess(PlayerCommandPreprocessEvent event) {
+        String msg = event.getMessage().trim().toLowerCase();
+        if (msg.equals("/kit") || msg.equals("/kits") || msg.startsWith("/kit ") || msg.startsWith("/kits ")) {
+            event.setCancelled(true);
+            openKitsMenu(event.getPlayer());
+        } else if (msg.equals("/freerank") || msg.startsWith("/freerank ")) {
+            event.setCancelled(true);
+            openFreeRankMenu(event.getPlayer());
+        }
+    }
+
+    // --- RANK MANAGEMENT & TEMPORARY FREE VIP EXPIRY ---
 
     @EventHandler
     public void onPlayerJoin(PlayerJoinEvent event) {
@@ -480,7 +508,22 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
             dataConfig.set(path, "member");
             saveDataFile();
         }
+        checkTempRankExpiry(player);
         applyPlayerRank(player);
+    }
+
+    private void checkTempRankExpiry(Player player) {
+        String basePath = "players." + player.getUniqueId();
+        long expiry = dataConfig.getLong(basePath + ".temp_expiry", 0L);
+        if (expiry > 0L && System.currentTimeMillis() >= expiry) {
+            String previousRank = dataConfig.getString(basePath + ".previous_rank", "member");
+            dataConfig.set(basePath + ".rank", previousRank);
+            dataConfig.set(basePath + ".temp_expiry", null);
+            dataConfig.set(basePath + ".previous_rank", null);
+            saveDataFile();
+            applyPlayerRank(player);
+            player.sendMessage(color("&e&lMinex SMP &8» &cAapki 3 din ki Free VIP rank samapt ho gayi hai!"));
+        }
     }
 
     private void applyPlayerRank(Player player) {
@@ -535,7 +578,106 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
         event.setFormat(rank.prefix + " " + ChatColor.WHITE + "%s " + ChatColor.DARK_GRAY + "» " + ChatColor.GRAY + "%s");
     }
 
-    // --- ADVANCED SHULKER BOX GUI MENU (27 SLOTS) ---
+    // --- /freerank 27-SLOT CHEST GUI MENU ---
+
+    public void openFreeRankMenu(Player player) {
+        Inventory gui = Bukkit.createInventory(null, 27, FREE_RANK_TITLE);
+
+        ItemStack darkGlass = createGuiFiller(Material.BLACK_STAINED_GLASS_PANE, " ");
+        ItemStack limeGlass = createGuiFiller(Material.LIME_STAINED_GLASS_PANE, " ");
+
+        for (int i = 0; i < 27; i++) {
+            gui.setItem(i, darkGlass);
+        }
+        int[] accentSlots = {0, 1, 7, 8, 9, 17, 18, 19, 25, 26};
+        for (int slot : accentSlots) {
+            gui.setItem(slot, limeGlass);
+        }
+
+        // Playtime check using Minecraft's PLAY_ONE_MINUTE statistic (20 ticks = 1 second)
+        int ticksPlayed = player.getStatistic(Statistic.PLAY_ONE_MINUTE);
+        long secondsPlayed = ticksPlayed / 20L;
+        long minutesPlayed = secondsPlayed / 60L;
+        boolean alreadyClaimed = dataConfig.getBoolean("players." + player.getUniqueId() + ".claimed_free_vip", false);
+
+        // Center Shulker Box (Slot 13) -> Free VIP Rank for 3 Days
+        ItemStack freeVipShulker = new ItemStack(Material.LIME_SHULKER_BOX);
+        ItemMeta meta = freeVipShulker.getItemMeta();
+        if (meta != null) {
+            meta.setDisplayName(gradient("FREE VIP RANK (3 Days)", "#22C55E", "#A7F3D0", true));
+            List<String> lore = new ArrayList<>();
+            lore.add(color("&8&m-----------------------------"));
+            lore.add(color("&7Reward: &a&lVIP Rank &f(3 Days)"));
+            lore.add(color("&7Requirement: &e1 Hour (60 Mins) Playtime"));
+            lore.add(color("&7Your Playtime: &b" + minutesPlayed + " / 60 Minutes"));
+            lore.add("");
+
+            if (alreadyClaimed) {
+                lore.add(color("&c✖ Status: &4Already Claimed!"));
+            } else if (secondsPlayed >= REQUIRED_PLAYTIME_SECONDS) {
+                lore.add(color("&a✔ Status: &2Unlocked! Click to Claim!"));
+            } else {
+                long minsLeft = 60 - minutesPlayed;
+                lore.add(color("&e⏳ Locked: &fPlay &c" + minsLeft + " more mins &fto unlock!"));
+            }
+
+            lore.add(color("&8&m-----------------------------"));
+            meta.setLore(lore);
+            freeVipShulker.setItemMeta(meta);
+        }
+        gui.setItem(13, freeVipShulker);
+
+        // Bottom Center Close/Back Button (Slot 22)
+        ItemStack closeBtn = new ItemStack(Material.BARRIER);
+        ItemMeta closeMeta = closeBtn.getItemMeta();
+        if (closeMeta != null) {
+            closeMeta.setDisplayName(color("&c&l✖ Close / Back"));
+            closeMeta.setLore(Collections.singletonList(color("&7Click to close this menu")));
+            closeBtn.setItemMeta(closeMeta);
+        }
+        gui.setItem(22, closeBtn);
+
+        player.openInventory(gui);
+    }
+
+    private void handleFreeRankClaim(Player player) {
+        UUID uuid = player.getUniqueId();
+        boolean alreadyClaimed = dataConfig.getBoolean("players." + uuid + ".claimed_free_vip", false);
+        if (alreadyClaimed) {
+            player.sendMessage(color("&c&lMinex SMP &8» &cAap apna Free VIP Rank pehle hi claim kar chuke hain!"));
+            player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
+            return;
+        }
+
+        long secondsPlayed = player.getStatistic(Statistic.PLAY_ONE_MINUTE) / 20L;
+        if (secondsPlayed < REQUIRED_PLAYTIME_SECONDS) {
+            long minsLeft = 60 - (secondsPlayed / 60L);
+            player.sendMessage(color("&c&lMinex SMP &8» &eFree VIP ke liye kam se kam 1 ghanta khelna zaroori hai! Abhi &c" + minsLeft + " minute &ebaki hain."));
+            player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
+            return;
+        }
+
+        String currentRank = dataConfig.getString("players." + uuid + ".rank", "member").toLowerCase();
+        dataConfig.set("players." + uuid + ".previous_rank", currentRank);
+        dataConfig.set("players." + uuid + ".rank", "vip");
+        dataConfig.set("players." + uuid + ".temp_expiry", System.currentTimeMillis() + FREE_VIP_DURATION);
+        dataConfig.set("players." + uuid + ".claimed_free_vip", true);
+        saveDataFile();
+
+        applyPlayerRank(player);
+        player.closeInventory();
+        player.sendMessage(color("&a&lMinex SMP &8» &aBadhai ho! Aapko &a&l3 Din &ake liye FREE &a&lVIP &arank mil gayi hai!"));
+        player.playSound(player.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
+    }
+
+    // --- /kit 27-SLOT SHULKER BOX GUI MENU ---
+
+    private boolean canUseKit(Player player, String kitId) {
+        if (kitId.equals("member")) return true;
+        if (player.isOp()) return true;
+        String playerRank = dataConfig.getString("players." + player.getUniqueId() + ".rank", "member").toLowerCase();
+        return playerRank.equals(kitId);
+    }
 
     public void openKitsMenu(Player player) {
         Inventory gui = Bukkit.createInventory(null, 27, GUI_TITLE);
@@ -576,11 +718,11 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
                 List<String> lore = new ArrayList<>();
                 lore.add(color("&8&m-------------------------"));
 
-                boolean hasPerm = player.hasPermission("minex.kit." + kit.id) || player.isOp();
+                boolean hasAccess = canUseKit(player, kit.id);
                 long remaining = getRemainingCooldown(player.getUniqueId(), kit.id);
 
-                if (!hasPerm) {
-                    lore.add(color("&c✖ Status: &4Locked (Requires " + kit.id.toUpperCase() + ")"));
+                if (!hasAccess) {
+                    lore.add(color("&c✖ Status: &4Locked (Only for " + kit.id.toUpperCase() + " Rank)"));
                 } else if (remaining > 0) {
                     lore.add(color("&e⏳ Cooldown: &f" + formatDuration(remaining)));
                 } else {
@@ -598,6 +740,15 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
             }
             gui.setItem(kit.slot, shulker);
         }
+
+        // Close Button at Slot 22
+        ItemStack closeBtn = new ItemStack(Material.BARRIER);
+        ItemMeta closeMeta = closeBtn.getItemMeta();
+        if (closeMeta != null) {
+            closeMeta.setDisplayName(color("&c&l✖ Close Menu"));
+            closeBtn.setItemMeta(closeMeta);
+        }
+        gui.setItem(22, closeBtn);
 
         player.openInventory(gui);
     }
@@ -639,6 +790,12 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
             int slot = event.getRawSlot();
             if (slot < 0 || slot >= 27) return;
 
+            if (slot == 22) {
+                player.closeInventory();
+                player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 1f, 1f);
+                return;
+            }
+
             for (KitData kit : kits.values()) {
                 if (kit.slot == slot) {
                     if (event.getClick() == ClickType.RIGHT || event.getClick() == ClickType.SHIFT_RIGHT) {
@@ -650,6 +807,15 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
                     return;
                 }
             }
+        } else if (title.equals(FREE_RANK_TITLE)) {
+            event.setCancelled(true);
+            int slot = event.getRawSlot();
+            if (slot == 13) {
+                handleFreeRankClaim(player);
+            } else if (slot == 22) {
+                player.closeInventory();
+                player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 1f, 1f);
+            }
         } else if (title.startsWith(PREVIEW_PREFIX)) {
             event.setCancelled(true);
             if (event.getRawSlot() == 26) {
@@ -660,8 +826,8 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
     }
 
     private void claimKit(Player player, KitData kit) {
-        if (!player.hasPermission("minex.kit." + kit.id) && !player.isOp()) {
-            player.sendMessage(color("&c&lMinex SMP &8» &cAapke paas &e" + kit.id.toUpperCase() + " &crank nahi hai!"));
+        if (!canUseKit(player, kit.id)) {
+            player.sendMessage(color("&c&lMinex SMP &8» &cYeh kit sirf &e" + kit.id.toUpperCase() + " &crank wale players ke liye hai!"));
             player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
             return;
         }
@@ -717,6 +883,15 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
             return true;
         }
 
+        if (cmd.equals("freerank")) {
+            if (!(sender instanceof Player player)) {
+                sender.sendMessage("Only players can open the free rank menu.");
+                return true;
+            }
+            openFreeRankMenu(player);
+            return true;
+        }
+
         if (cmd.equals("ranks")) {
             List<String> badges = new ArrayList<>();
             for (RankData r : ranks.values()) {
@@ -749,6 +924,7 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
             }
 
             dataConfig.set("players." + target.getUniqueId() + ".rank", rankInput);
+            dataConfig.set("players." + target.getUniqueId() + ".temp_expiry", null);
             saveDataFile();
             applyPlayerRank(target);
 
@@ -780,11 +956,6 @@ public class MinexRanksKits extends JavaPlugin implements Listener, CommandExecu
     }
 
     // --- HEX GRADIENT & COLOR HELPERS ---
-
-    private static String formatBadge(String text, String startHex, String endHex) {
-        ChatColor bracketColor = ChatColor.of(startHex);
-        return bracketColor + "" + ChatColor.BOLD + "<" + gradient(text, startHex, endHex, true) + bracketColor + "" + ChatColor.BOLD + ">";
-    }
 
     private static String gradient(String text, String startHex, String endHex, boolean bold) {
         Color c1 = Color.decode(startHex);
